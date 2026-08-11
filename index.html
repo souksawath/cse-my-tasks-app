@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="lo">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ບັນທຶກໜ້າວຽກປະຈຳວັນ (Daily Task Tracker Pro)</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Fonts & Icons -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Lao:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Chart.js for Dashboard -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- FullCalendar for Calendar View -->
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Noto Sans Lao', sans-serif;
+            background-color: #f3f4f6;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #c1c1c1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #a8a8a8; }
+        
+        /* Toast Animations */
+        .toast-enter { transform: translateY(100%); opacity: 0; }
+        .toast-enter-active { transform: translateY(0); opacity: 1; transition: all 300ms ease-out; }
+        .toast-exit { transform: translateY(0); opacity: 1; }
+        .toast-exit-active { transform: translateY(100%); opacity: 0; transition: all 300ms ease-in; }
+        
+        /* FullCalendar Customization */
+        .fc-theme-standard td, .fc-theme-standard th { border-color: #e5e7eb; }
+        .fc .fc-toolbar-title { font-size: 1.25rem; font-weight: 600; color: #1f2937; }
+        .fc .fc-button-primary { background-color: #2563eb; border-color: #2563eb; font-family: 'Noto Sans Lao', sans-serif;}
+        .fc .fc-button-primary:hover { background-color: #1d4ed8; border-color: #1d4ed8; }
+        .fc .fc-button-primary:disabled { background-color: #93c5fd; border-color: #93c5fd; }
+        .fc-event { cursor: pointer; border: none; padding: 2px 4px; font-size: 0.8rem;}
+    </style>
+</head>
+<body class="text-gray-800 antialiased min-h-screen flex flex-col">
+
+    <nav class="bg-blue-600 text-white shadow-md z-10 relative">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16 items-center">
+                <div class="flex items-center space-x-3">
+                    <i class="fas fa-clipboard-check text-2xl"></i>
+                    <span class="font-bold text-xl tracking-tight hidden sm:block">ລະບົບຈັດການໜ້າວຽກ (Task Pro)</span>
+                    <span class="font-bold text-xl tracking-tight sm:hidden">Task Pro</span>
+                </div>
+                <div>
+                    <button onclick="toggleSettingsModal()" class="bg-blue-700 hover:bg-blue-800 text-white px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center space-x-2">
+                        <i class="fas fa-cog"></i>
+                        <span class="hidden sm:inline">ຕັ້ງຄ່າ Sheets</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- App Tabs -->
+    <div class="bg-white border-b border-gray-200 shadow-sm sticky top-0 z-10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <nav class="-mb-px flex space-x-8" aria-label="Tabs">
+                <button onclick="switchTab('tasks')" id="tab-tasks" class="tab-btn border-blue-500 text-blue-600 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center gap-2">
+                    <i class="fas fa-list-ul"></i> ໜ້າຫຼັກ (Tasks)
+                </button>
+                <button onclick="switchTab('dashboard')" id="tab-dashboard" class="tab-btn border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center gap-2">
+                    <i class="fas fa-chart-pie"></i> ສະຫຼຸບ (Dashboard)
+                </button>
+                <button onclick="switchTab('calendar')" id="tab-calendar" class="tab-btn border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center gap-2">
+                    <i class="fas fa-calendar-alt"></i> ປະຕິທິນ (Calendar)
+                </button>
+            </nav>
+        </div>
+    </div>
+
+    <main class="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 w-full flex flex-col gap-6 relative">
+        
+        <!-- VIEW 1: TASKS LIST & FORM -->
+        <div id="view-tasks" class="view-section flex flex-col md:flex-row gap-8 w-full">
+            <!-- Left Column: The Form -->
+            <div class="w-full md:w-1/3 flex-shrink-0">
+                <div class="bg-white rounded-xl shadow-md border border-gray-100 overflow-hidden sticky top-24">
+                    <div class="bg-gray-50 border-b border-gray-100 px-6 py-4 flex justify-between items-center">
+                        <h2 class="text-lg font-semibold text-gray-800 flex items-center space-x-2">
+                            <i class="fas fa-plus-circle text-blue-500" id="formIcon"></i>
+                            <span id="formTitle">ເພີ່ມວຽກໃໝ່</span>
+                        </h2>
+                        <button type="button" id="cancelEditBtn" onclick="cancelEdit()" class="hidden text-sm text-red-500 hover:text-red-700 font-medium">
+                            <i class="fas fa-times"></i> ຍົກເລີກແກ້ໄຂ
+                        </button>
+                    </div>
+                    
+                    <form id="taskForm" class="p-5 space-y-4">
+                        <input type="hidden" id="taskId" name="taskId">
+                        
+                        <!-- Task Name -->
+                        <div>
+                            <label for="taskName" class="block text-sm font-medium text-gray-700 mb-1">ຊື່ວຽກ <span class="text-red-500">*</span></label>
+                            <input type="text" id="taskName" name="TaskName" required
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
+                                placeholder="ປ້ອນຊື່ວຽກທີ່ຕ້ອງເຮັດ...">
+                        </div>
+
+                        <!-- Category -->
+                        <div>
+                            <label for="category" class="block text-sm font-medium text-gray-700 mb-1">ວຽກຂະແໜງ <span class="text-red-500">*</span></label>
+                            <select id="category" name="Category" required onchange="handleCategoryChange()"
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors bg-white">
+                                <option value="" disabled selected>ເລືອກຂະແໜງ...</option>
+                                <option value="ບໍລິຫານ">ບໍລິຫານ</option>
+                                <option value="ຊັບສິນ">ຊັບສິນ</option>
+                                <option value="ໄອທີ">ໄອທີ</option>
+                                <option value="ອື່ນໆ">ອື່ນໆ (ພິມເອງ)</option>
+                            </select>
+                            <input type="text" id="customCategory" name="CustomCategory" 
+                                class="hidden w-full mt-2 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
+                                placeholder="ພິມຊື່ຂະແໜງທີ່ຕ້ອງການ...">
+                        </div>
+
+                        <!-- Status -->
+                        <div>
+                            <label for="status" class="block text-sm font-medium text-gray-700 mb-1">ສະຖານະ <span class="text-red-500">*</span></label>
+                            <select id="status" name="Status" required
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors bg-white">
+                                <option value="ລໍຖ້າດຳເນີນການ">⏳ ລໍຖ້າດຳເນີນການ (Pending)</option>
+                                <option value="ພວມດຳເນີນການ">🔄 ພວມດຳເນີນການ (In Progress)</option>
+                                <option value="ສຳເລັດ">✅ ສຳເລັດ (Completed)</option>
+                            </select>
+                        </div>
+
+                        <!-- Dates Row -->
+                        <div class="flex flex-col sm:flex-row space-y-3 sm:space-y-0 sm:space-x-3">
+                            <div class="w-full sm:w-1/3">
+                                <label for="startDate" class="block text-sm font-medium text-gray-700 mb-1">ວັນທີເລີ່ມ <span class="text-red-500">*</span></label>
+                                <input type="date" id="startDate" name="StartDate" required
+                                    class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors text-sm">
+                            </div>
+                            <div class="w-full sm:w-1/3">
+                                <label for="dueDate" class="block text-sm font-medium text-gray-700 mb-1">ກຳນົດເວລາ <span class="text-red-500">*</span></label>
+                                <input type="date" id="dueDate" name="DueDate" required
+                                    class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors text-sm">
+                            </div>
+                            <div class="w-full sm:w-1/3">
+                                <label for="completionDate" class="block text-sm font-medium text-gray-700 mb-1">ວັນທີສຳເລັດຈິງ</label>
+                                <input type="date" id="completionDate" name="CompletionDate"
+                                    class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors text-sm text-gray-500 bg-gray-50">
+                                <p class="text-[10px] text-gray-400 mt-0.5">ໃສ່ເມື່ອເຮັດວຽກສຳເລັດແລ້ວ</p>
+                            </div>
+                        </div>
+
+                        <!-- Notes -->
+                        <div>
+                            <label for="notes" class="block text-sm font-medium text-gray-700 mb-1">ໝາຍເຫດ</label>
+                            <textarea id="notes" name="Notes" rows="2"
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors resize-none"
+                                placeholder="ລາຍລະອຽດເພີ່ມເຕີມ..."></textarea>
+                        </div>
+
+                        <input type="hidden" id="submissionDate" name="Date">
+
+                        <!-- Submit Button -->
+                        <button type="submit" id="submitBtn"
+                            class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 px-4 rounded-lg transition-colors flex justify-center items-center space-x-2 mt-2 shadow-sm">
+                            <i class="fas fa-save" id="submitIcon"></i>
+                            <span id="submitText">ບັນທຶກວຽກ</span>
+                            <svg id="loadingSpinner" class="animate-spin -ml-1 mr-3 h-5 w-5 text-white hidden" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                            </svg>
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Right Column: Task List -->
+            <div class="w-full md:w-2/3">
+                <div class="bg-white rounded-xl shadow-md border border-gray-100 overflow-hidden h-full flex flex-col min-h-[500px]">
+                    <div class="bg-gray-50 border-b border-gray-100 px-6 py-4 flex justify-between items-center">
+                        <h2 class="text-lg font-semibold text-gray-800 flex items-center space-x-2">
+                            <i class="fas fa-tasks text-blue-500"></i>
+                            <span>ລາຍການວຽກທັງໝົດ</span>
+                        </h2>
+                        <div class="flex items-center gap-3">
+                            <select id="filterStatus" onchange="loadLocalTasks()" class="text-sm border-gray-300 rounded-md py-1 pl-2 pr-6">
+                                <option value="all">ທັງໝົດ</option>
+                                <option value="ລໍຖ້າດຳເນີນການ">ລໍຖ້າ</option>
+                                <option value="ພວມດຳເນີນການ">ກຳລັງເຮັດ</option>
+                                <option value="ສຳເລັດ">ສຳເລັດ</option>
+                            </select>
+                            <span class="bg-blue-100 text-blue-800 text-xs font-semibold px-2.5 py-1 rounded-full" id="taskCount">0 ວຽກ</span>
+                        </div>
+                    </div>
+                    
+                    <div class="p-6 flex-grow overflow-y-auto" id="taskListContainer">
+                        <div id="emptyState" class="flex flex-col items-center justify-center h-full text-gray-400 space-y-4 py-16">
+                            <i class="fas fa-box-open text-6xl text-gray-200"></i>
+                            <p class="text-lg font-medium text-gray-500">ຍັງບໍ່ມີຂໍ້ມູນວຽກ</p>
+                        </div>
+                        <ul id="taskList" class="space-y-4 hidden">
+                            <!-- Tasks injected here -->
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW 2: DASHBOARD -->
+        <div id="view-dashboard" class="view-section hidden w-full flex flex-col gap-6">
+            <!-- Summary Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5 flex items-center space-x-4">
+                    <div class="p-3 bg-blue-100 text-blue-600 rounded-lg"><i class="fas fa-tasks text-xl"></i></div>
+                    <div>
+                        <p class="text-sm text-gray-500 font-medium">ວຽກທັງໝົດ</p>
+                        <h3 class="text-2xl font-bold text-gray-800" id="dash-total">0</h3>
+                    </div>
+                </div>
+                <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5 flex items-center space-x-4">
+                    <div class="p-3 bg-green-100 text-green-600 rounded-lg"><i class="fas fa-check-circle text-xl"></i></div>
+                    <div>
+                        <p class="text-sm text-gray-500 font-medium">ສຳເລັດແລ້ວ</p>
+                        <h3 class="text-2xl font-bold text-gray-800" id="dash-completed">0</h3>
+                    </div>
+                </div>
+                <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5 flex items-center space-x-4">
+                    <div class="p-3 bg-yellow-100 text-yellow-600 rounded-lg"><i class="fas fa-spinner text-xl"></i></div>
+                    <div>
+                        <p class="text-sm text-gray-500 font-medium">ກຳລັງດຳເນີນການ</p>
+                        <h3 class="text-2xl font-bold text-gray-800" id="dash-progress">0</h3>
+                    </div>
+                </div>
+                <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5 flex items-center space-x-4">
+                    <div class="p-3 bg-red-100 text-red-600 rounded-lg"><i class="fas fa-exclamation-triangle text-xl"></i></div>
+                    <div>
+                        <p class="text-sm text-gray-500 font-medium">ກາຍກຳນົດເວລາ</p>
+                        <h3 class="text-2xl font-bold text-gray-800" id="dash-overdue">0</h3>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Charts Row -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Status Chart -->
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4 border-b pb-2">ສັດສ່ວນສະຖານະວຽກ</h3>
+                    <div class="relative h-64 w-full flex justify-center">
+                        <canvas id="statusChart"></canvas>
+                    </div>
+                </div>
+                <!-- Category Chart -->
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4 border-b pb-2">ຈຳນວນວຽກແຍກຕາມຂະແໜງ</h3>
+                    <div class="relative h-64 w-full flex justify-center">
+                        <canvas id="categoryChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW 3: CALENDAR -->
+        <div id="view-calendar" class="view-section hidden w-full bg-white p-4 md:p-6 rounded-xl shadow-sm border border-gray-100">
+            <div id="calendar-container" class="w-full h-[600px]"></div>
+        </div>
+
+    </main>
+
+    <!-- Google Sheets Setup Modal -->
+    <div id="settingsModal" class="fixed inset-0 bg-gray-900 bg-opacity-60 z-50 hidden flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
+            <div class="bg-blue-600 px-6 py-4 flex justify-between items-center text-white">
+                <h3 class="text-lg font-bold flex items-center space-x-2">
+                    <i class="fas fa-plug"></i><span>ການເຊື່ອມຕໍ່ Google Sheets</span>
+                </h3>
+                <button onclick="toggleSettingsModal()" class="text-blue-100 hover:text-white transition-colors">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            
+            <div class="p-6 overflow-y-auto flex-grow bg-gray-50">
+                <div class="bg-white p-5 rounded-lg border border-gray-200 shadow-sm mb-6">
+                    <label for="scriptUrl" class="block text-sm font-bold text-gray-800 mb-2">Google Apps Script Web App URL:</label>
+                    <div class="flex space-x-2">
+                        <input type="text" id="scriptUrl" 
+                            class="flex-grow px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 text-sm"
+                            placeholder="https://script.google.com/macros/s/AKfycb.../exec">
+                        <button onclick="saveScriptUrl()" class="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-lg font-medium transition-colors">
+                            ບັນທຶກ
+                        </button>
+                    </div>
+                    <p class="text-xs text-gray-500 mt-2">
+                        <i class="fas fa-info-circle text-blue-500"></i> ການແກ້ໄຂ (Edit) ຈະຖືກບັນທຶກໄວ້ໃນເຄື່ອງນີ້ເທົ່ານັ້ນ. ລະບົບຈະສົ່ງແຕ່ຂໍ້ມູນວຽກສ້າງໃໝ່ໄປຫາ Sheet ເພື່ອຄວາມລຽບງ່າຍ.
+                    </p>
+                </div>
+
+                <div class="space-y-4">
+                    <h4 class="font-bold text-gray-800">ຄໍລຳ (Columns) ທີ່ຕ້ອງການໃນ Sheet:</h4>
+                    <div class="bg-gray-800 text-green-400 font-mono text-xs p-3 rounded overflow-x-auto">
+                        Column A: Date | B: TaskName | C: Category | D: Status | E: StartDate | F: DueDate | G: Notes
+                    </div>
+                </div>
+            </div>
+            <div class="bg-gray-100 px-6 py-4 flex justify-end">
+                <button onclick="toggleSettingsModal()" class="bg-gray-300 hover:bg-gray-400 text-gray-800 px-6 py-2 rounded-lg font-medium">ປິດໜ້າຈໍ</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 flex flex-col space-y-2 z-50"></div>
+
+    <script>
+        // Global Variables
+        let myChart1 = null;
+        let myChart2 = null;
+        let calendar = null;
+
+        // On Load Initialization
+        document.addEventListener('DOMContentLoaded', () => {
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('startDate').value = today;
+            document.getElementById('dueDate').value = today;
+            
+            const statusSelect = document.getElementById('status');
+            const completionDateInput = document.getElementById('completionDate');
+            
+            statusSelect.addEventListener('change', (e) => {
+                if (e.target.value === 'ສຳເລັດ') {
+                    if (!completionDateInput.value) {
+                        completionDateInput.value = new Date().toISOString().split('T')[0];
+                    }
+                    completionDateInput.classList.remove('text-gray-500', 'bg-gray-50');
+                } else {
+                    completionDateInput.value = '';
+                    completionDateInput.classList.add('text-gray-500', 'bg-gray-50');
+                }
+            });
+
+            const savedUrl = localStorage.getItem('googleScriptUrl');
+            if(savedUrl) document.getElementById('scriptUrl').value = savedUrl;
+            
+            loadLocalTasks();
+        });
+
+        // Tab Switching Logic
+        function switchTab(tabId) {
+            // Hide all views
+            document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
+            // Reset Tab styling
+            document.querySelectorAll('.tab-btn').forEach(el => {
+                el.classList.remove('border-blue-500', 'text-blue-600');
+                el.classList.add('border-transparent', 'text-gray-500');
+            });
+
+            // Show selected view
+            document.getElementById(`view-${tabId}`).classList.remove('hidden');
+            // Style active tab
+            const activeTab = document.getElementById(`tab-${tabId}`);
+            activeTab.classList.remove('border-transparent', 'text-gray-500');
+            activeTab.classList.add('border-blue-500', 'text-blue-600');
+
+            // Trigger specific renders based on tab
+            if (tabId === 'dashboard') {
+                renderDashboard();
+            } else if (tabId === 'calendar') {
+                renderCalendar();
+            }
+        }
+
+        // Handle Category Dropdown Logic
+        function handleCategoryChange() {
+            const select = document.getElementById('category');
+            const customInput = document.getElementById('customCategory');
+            if (select.value === 'ອື່ນໆ') {
+                customInput.classList.remove('hidden');
+                customInput.required = true;
+            } else {
+                customInput.classList.add('hidden');
+                customInput.required = false;
+                customInput.value = '';
+            }
+        }
+
+        // Modal Functions
+        function toggleSettingsModal() {
+            const modal = document.getElementById('settingsModal');
+            modal.classList.toggle('hidden');
+            document.body.style.overflow = modal.classList.contains('hidden') ? 'auto' : 'hidden';
+        }
+
+        function saveScriptUrl() {
+            const url = document.getElementById('scriptUrl').value.trim();
+            localStorage.setItem('googleScriptUrl', url);
+            showToast('ບັນທຶກ URL ສຳເລັດແລ້ວ', 'success');
+            setTimeout(toggleSettingsModal, 1000);
+        }
+
+        // Form Submit / Edit Logic
+        document.getElementById('taskForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            document.getElementById('submissionDate').value = new Date().toLocaleString();
+
+            const form = e.target;
+            const formData = new FormData(form);
+            const isEditing = !!formData.get('taskId');
+            
+            // Resolve Category
+            let finalCategory = formData.get('Category');
+            if (finalCategory === 'ອື່ນໆ') {
+                finalCategory = formData.get('CustomCategory');
+                formData.set('Category', finalCategory); // Override for Sheets
+            }
+
+            const taskData = {
+                id: isEditing ? formData.get('taskId') : Date.now().toString(),
+                TaskName: formData.get('TaskName'),
+                Category: finalCategory,
+                Status: formData.get('Status'),
+                StartDate: formData.get('StartDate'),
+                DueDate: formData.get('DueDate'),
+                CompletionDate: formData.get('CompletionDate') || '',
+                Notes: formData.get('Notes'),
+                timestamp: new Date().getTime()
+            };
+
+            setLoadingState(true);
+
+            // Handle Database (Local Storage) Update
+            let tasks = JSON.parse(localStorage.getItem('localTasks') || '[]');
+            
+            if (isEditing) {
+                // Update existing
+                const index = tasks.findIndex(t => t.id === taskData.id);
+                if (index !== -1) tasks[index] = taskData;
+                localStorage.setItem('localTasks', JSON.stringify(tasks));
+                
+                showToast('ອັບເດດໜ້າວຽກສຳເລັດ', 'success');
+                resetForm();
+                loadLocalTasks();
+                setLoadingState(false);
+            } else {
+                // Create New
+                tasks.unshift(taskData);
+                localStorage.setItem('localTasks', JSON.stringify(tasks));
+                
+                // Send to Sheets if URL exists and it's a NEW task
+                const scriptUrl = localStorage.getItem('googleScriptUrl');
+                if (scriptUrl) {
+                    fetch(scriptUrl, { method: 'POST', body: formData })
+                    .then(() => showToast('ບັນທຶກລົງ Sheets & Local ສຳເລັດ!', 'success'))
+                    .catch(() => showToast('ບັນທຶກໃນ Local (ບໍ່ສາມາດສົ່ງໄປ Sheets ໄດ້)', 'warning'))
+                    .finally(() => {
+                        resetForm();
+                        loadLocalTasks();
+                        setLoadingState(false);
+                    });
+                } else {
+                    showToast('ບັນທຶກລົງ Local ສຳເລັດ', 'success');
+                    resetForm();
+                    loadLocalTasks();
+                    setLoadingState(false);
+                }
+            }
+        });
+
+        function editTask(id) {
+            const tasks = JSON.parse(localStorage.getItem('localTasks') || '[]');
+            const task = tasks.find(t => t.id === id);
+            if (!task) return;
+
+            // Populate Form
+            document.getElementById('taskId').value = task.id;
+            document.getElementById('taskName').value = task.TaskName;
+            document.getElementById('status').value = task.Status;
+            document.getElementById('startDate').value = task.StartDate;
+            document.getElementById('dueDate').value = task.DueDate;
+            document.getElementById('completionDate').value = task.CompletionDate || '';
+            document.getElementById('notes').value = task.Notes || '';
+
+            const completionDateInput = document.getElementById('completionDate');
+            if (task.Status === 'ສຳເລັດ') {
+                completionDateInput.classList.remove('text-gray-500', 'bg-gray-50');
+            } else {
+                completionDateInput.classList.add('text-gray-500', 'bg-gray-50');
+            }
+
+            // Handle Category
+            const catSelect = document.getElementById('category');
+            const catOptions = Array.from(catSelect.options).map(o => o.value);
+            if (catOptions.includes(task.Category) && task.Category !== 'ອື່ນໆ') {
+                catSelect.value = task.Category;
+                document.getElementById('customCategory').classList.add('hidden');
+            } else {
+                catSelect.value = 'ອື່ນໆ';
+                document.getElementById('customCategory').value = task.Category;
+                document.getElementById('customCategory').classList.remove('hidden');
+            }
+
+            // Change UI to Edit Mode
+            document.getElementById('formTitle').innerText = 'ແກ້ໄຂໜ້າວຽກ';
+            document.getElementById('formTitle').classList.replace('text-gray-800', 'text-yellow-600');
+            document.getElementById('formIcon').className = 'fas fa-edit text-yellow-500';
+            document.getElementById('submitBtn').className = 'w-full bg-yellow-500 hover:bg-yellow-600 text-white font-medium py-2.5 px-4 rounded-lg transition-colors flex justify-center items-center space-x-2 mt-2 shadow-sm';
+            document.getElementById('submitIcon').className = 'fas fa-save';
+            document.getElementById('submitText').innerText = 'ອັບເດດວຽກ';
+            document.getElementById('cancelEditBtn').classList.remove('hidden');
+
+            // Scroll to form
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function cancelEdit() {
+            resetForm();
+        }
+
+        function deleteTask(id) {
+            if(confirm('ທ່ານແນ່ໃຈບໍ່ວ່າຕ້ອງການລຶບໜ້າວຽກນີ້?')) {
+                let tasks = JSON.parse(localStorage.getItem('localTasks') || '[]');
+                tasks = tasks.filter(t => t.id !== id);
+                localStorage.setItem('localTasks', JSON.stringify(tasks));
+                loadLocalTasks();
+                showToast('ລຶບໜ້າວຽກສຳເລັດ', 'success');
+            }
+        }
+
+        function resetForm() {
+            document.getElementById('taskForm').reset();
+            document.getElementById('taskId').value = '';
+            
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('startDate').value = today;
+            document.getElementById('dueDate').value = today;
+            
+            const completionDateInput = document.getElementById('completionDate');
+            completionDateInput.value = '';
+            completionDateInput.classList.add('text-gray-500', 'bg-gray-50');
+            
+            document.getElementById('customCategory').classList.add('hidden');
+            
+            // Restore UI to Create Mode
+            document.getElementById('formTitle').innerText = 'ເພີ່ມວຽກໃໝ່';
+            document.getElementById('formTitle').classList.replace('text-yellow-600', 'text-gray-800');
+            document.getElementById('formIcon').className = 'fas fa-plus-circle text-blue-500';
+            document.getElementById('submitBtn').className = 'w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 px-4 rounded-lg transition-colors flex justify-center items-center space-x-2 mt-2 shadow-sm';
+            document.getElementById('submitIcon').className = 'fas fa-save';
+            document.getElementById('submitText').innerText = 'ບັນທຶກວຽກ';
+            document.getElementById('cancelEditBtn').classList.add('hidden');
+        }
+
+        function loadLocalTasks() {
+            const tasks = JSON.parse(localStorage.getItem('localTasks') || '[]');
+            const filterValue = document.getElementById('filterStatus').value;
+            
+            const filteredTasks = filterValue === 'all' ? tasks : tasks.filter(t => t.Status === filterValue);
+            
+            const list = document.getElementById('taskList');
+            const emptyState = document.getElementById('emptyState');
+            
+            list.innerHTML = '';
+            
+            if (filteredTasks.length > 0) {
+                emptyState.classList.add('hidden');
+                list.classList.remove('hidden');
+                filteredTasks.forEach(task => appendTaskToUI(task, list));
+            } else {
+                emptyState.classList.remove('hidden');
+                list.classList.add('hidden');
+            }
+            
+            document.getElementById('taskCount').innerText = `${filteredTasks.length} ວຽກ`;
+        }
+
+        function appendTaskToUI(task, listElement) {
+            const li = document.createElement('li');
+            li.className = 'bg-white border border-gray-100 rounded-lg p-4 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group';
+            
+            // Category & Status styling
+            let statusColor = 'text-yellow-600 bg-yellow-50';
+            let statusIcon = 'fa-spinner';
+            if(task.Status === 'ສຳເລັດ') { statusColor = 'text-green-600 bg-green-50'; statusIcon = 'fa-check-circle'; }
+            if(task.Status === 'ລໍຖ້າດຳເນີນການ') { statusColor = 'text-gray-600 bg-gray-100'; statusIcon = 'fa-hourglass-start'; }
+
+            // Date processing & Overdue Logic
+            const startDate = new Date(task.StartDate);
+            const dueDate = new Date(task.DueDate);
+            const today = new Date();
+            today.setHours(0,0,0,0);
+            startDate.setHours(0,0,0,0);
+            dueDate.setHours(0,0,0,0);
+            
+            const daysDiff = Math.ceil((dueDate.getTime() - today.getTime()) / (1000 * 3600 * 24));
+            
+            const totalDuration = dueDate.getTime() - startDate.getTime();
+            const elapsedDuration = today.getTime() - startDate.getTime();
+            
+            let progressPercentage = 0;
+            if (totalDuration <= 0) {
+                 progressPercentage = 100; // Same day start & due
+            } else {
+                progressPercentage = Math.round((elapsedDuration / totalDuration) * 100);
+            }
+            
+            // Constrain between 0 and 100
+            progressPercentage = Math.max(0, Math.min(100, progressPercentage));
+            
+            // Determine Progress Bar Color
+            let progressBarColor = 'bg-green-500'; // Default Green
+            let progressTextInfo = '';
+            
+            if (task.Status === 'ສຳເລັດ') {
+                progressPercentage = 100;
+                progressBarColor = 'bg-blue-500'; // Blue for completed
+                progressTextInfo = `<span class="text-blue-600 font-medium">ສຳເລັດແລ້ວ ${task.CompletionDate ? '(' + formatDate(task.CompletionDate) + ')' : ''}</span>`;
+            } else {
+                if (progressPercentage < 50) {
+                    progressBarColor = 'bg-green-400';
+                    progressTextInfo = `<span class="text-green-600">ຍັງເຫຼືອເວລາ ${daysDiff} ມື້</span>`;
+                } else if (progressPercentage >= 50 && progressPercentage < 80) {
+                    progressBarColor = 'bg-gradient-to-r from-green-400 to-orange-400';
+                    progressTextInfo = `<span class="text-orange-600 font-medium">ໃກ້ຮອດກຳນົດ (${daysDiff} ມື້)</span>`;
+                } else if (progressPercentage >= 80 && progressPercentage <= 100) {
+                    progressBarColor = 'bg-gradient-to-r from-orange-400 to-red-500';
+                    if (daysDiff === 0) {
+                         progressTextInfo = `<span class="text-red-600 font-bold">ກຳນົດສົ່ງມື້ນີ້!</span>`;
+                    } else if (daysDiff < 0) {
+                         progressTextInfo = `<span class="text-red-600 font-bold">ກາຍກຳນົດ ${Math.abs(daysDiff)} ມື້!</span>`;
+                    } else {
+                         progressTextInfo = `<span class="text-red-500 font-medium">ເຫຼືອພຽງ ${daysDiff} ມື້</span>`;
+                    }
+                }
+            }
+
+            let dateColorClass = 'text-gray-600';
+            let dateIconClass = 'far fa-calendar text-gray-400';
+            let borderColor = 'border-l-4 border-blue-500'; // default left border
+            
+            if (task.Status !== 'ສຳເລັດ') {
+                if (daysDiff < 0) {
+                    dateColorClass = 'text-red-600 font-bold';
+                    dateIconClass = 'fas fa-flag text-red-600 animate-pulse';
+                    borderColor = 'border-l-4 border-red-500';
+                } else if (daysDiff <= 2) {
+                    dateColorClass = 'text-orange-500 font-bold';
+                    dateIconClass = 'fas fa-exclamation-circle text-orange-500';
+                    borderColor = 'border-l-4 border-orange-400';
+                }
+            } else {
+                borderColor = 'border-l-4 border-green-500';
+            }
+
+            // HTML Structure
+            li.innerHTML = `
+                <div class="absolute top-0 left-0 h-full ${borderColor.split(' ')[1]} ${borderColor.split(' ')[2]} w-1"></div>
+                <div class="pl-3 relative">
+                    <!-- Actions Menu (hidden on mobile unless hovered on desktop) -->
+                    <div class="absolute top-0 right-0 space-x-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                        <button onclick="editTask('${task.id}')" class="text-gray-400 hover:text-blue-500 p-1"><i class="fas fa-edit"></i></button>
+                        <button onclick="deleteTask('${task.id}')" class="text-gray-400 hover:text-red-500 p-1"><i class="fas fa-trash-alt"></i></button>
+                    </div>
+
+                    <div class="pr-16 mb-2">
+                        <h4 class="font-bold text-gray-800 text-lg leading-tight mb-1">${escapeHTML(task.TaskName)}</h4>
+                        <div class="flex flex-wrap gap-2">
+                            <span class="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-xs font-medium bg-blue-50 text-blue-700 border border-blue-100">
+                                <i class="fas fa-tag"></i> <span>${escapeHTML(task.Category)}</span>
+                            </span>
+                            <span class="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-xs font-medium ${statusColor} border border-opacity-50">
+                                <i class="fas ${statusIcon}"></i> <span>${task.Status}</span>
+                            </span>
+                        </div>
+                    </div>
+                    
+                    <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:space-x-4 text-xs mb-3 text-gray-600 bg-gray-50 p-2 rounded-md inline-block sm:flex w-fit border border-gray-100">
+                        <div class="flex items-center space-x-1">
+                            <i class="far fa-play-circle text-gray-400"></i>
+                            <span>ເລີ່ມ: ${formatDate(task.StartDate)}</span>
+                        </div>
+                        <div class="hidden sm:block text-gray-300">|</div>
+                        <div class="flex items-center space-x-1 ${dateColorClass}">
+                            <i class="${dateIconClass}"></i>
+                            <span>ກຳນົດ: ${formatDate(task.DueDate)}</span>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-2 w-full max-w-sm">
+                        <div class="flex justify-between text-[10px] mb-1">
+                            <span class="text-gray-500">ຄວາມຄືບໜ້າເວລາ</span>
+                            ${progressTextInfo}
+                        </div>
+                        <div class="w-full bg-gray-200 rounded-full h-1.5 dark:bg-gray-200 overflow-hidden">
+                            <div class="${progressBarColor} h-1.5 rounded-full transition-all duration-500" style="width: ${progressPercentage}%"></div>
+                        </div>
+                    </div>
+                    
+                    ${task.Notes ? `<p class="text-sm text-gray-600 mt-3 border-t border-gray-50 pt-2"><i class="fas fa-align-left text-gray-400 mr-1 text-xs"></i> ${escapeHTML(task.Notes)}</p>` : ''}
+                </div>
+            `;
+            listElement.appendChild(li);
+        }
+
+        function renderDashboard() {
+            const tasks = JSON.parse(localStorage.getItem('localTasks') || '[]');
+            
+            // Calculate Stats
+            const total = tasks.length;
+            let completed = 0, progress = 0, overdue = 0;
+            const categoryCounts = {};
+            const statusCounts = { 'ລໍຖ້າດຳເນີນການ': 0, 'ພວມດຳເນີນການ': 0, 'ສຳເລັດ': 0 };
+
+            const today = new Date();
+            today.setHours(0,0,0,0);
+
+            tasks.forEach(t => {
+                // Status mapping
+                if (statusCounts[t.Status] !== undefined) statusCounts[t.Status]++;
+                if (t.Status === 'ສຳເລັດ') completed++;
+                if (t.Status === 'ພວມດຳເນີນການ') progress++;
+                
+                // Category mapping
+                categoryCounts[t.Category] = (categoryCounts[t.Category] || 0) + 1;
+
+                // Overdue mapping
+                const dueDate = new Date(t.DueDate);
+                dueDate.setHours(0,0,0,0);
+                if (t.Status !== 'ສຳເລັດ' && dueDate < today) overdue++;
+            });
+
+            // Update DOM Stats
+            document.getElementById('dash-total').innerText = total;
+            document.getElementById('dash-completed').innerText = completed;
+            document.getElementById('dash-progress').innerText = progress;
+            document.getElementById('dash-overdue').innerText = overdue;
+
+            // Render Charts (Destroy old ones if exist to prevent overlay bugs)
+            if(myChart1) myChart1.destroy();
+            if(myChart2) myChart2.destroy();
+
+            // Status Doughnut Chart
+            const ctx1 = document.getElementById('statusChart').getContext('2d');
+            myChart1 = new Chart(ctx1, {
+                type: 'doughnut',
+                data: {
+                    labels: ['ລໍຖ້າ', 'ກຳລັງເຮັດ', 'ສຳເລັດ'],
+                    datasets: [{
+                        data: [statusCounts['ລໍຖ້າດຳເນີນການ'], statusCounts['ພວມດຳເນີນການ'], statusCounts['ສຳເລັດ']],
+                        backgroundColor: ['#9ca3af', '#fbbf24', '#34d399'],
+                        borderWidth: 0
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+            });
+
+            // Category Bar Chart
+            const ctx2 = document.getElementById('categoryChart').getContext('2d');
+            myChart2 = new Chart(ctx2, {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(categoryCounts),
+                    datasets: [{
+                        label: 'ຈຳນວນວຽກ',
+                        data: Object.values(categoryCounts),
+                        backgroundColor: '#60a5fa',
+                        borderRadius: 4
+                    }]
+                },
+                options: { 
+                    responsive: true, maintainAspectRatio: false,
+                    scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+
+        function renderCalendar() {
+            const calendarEl = document.getElementById('calendar-container');
+            const tasks = JSON.parse(localStorage.getItem('localTasks') || '[]');
+
+            // Map tasks to FullCalendar event format
+            const events = tasks.map(t => {
+                let color = '#3b82f6'; // default blue
+                if(t.Status === 'ສຳເລັດ') color = '#22c55e'; // green
+                else {
+                    const due = new Date(t.DueDate);
+                    const now = new Date();
+                    now.setHours(0,0,0,0);
+                    if (due < now) color = '#ef4444'; // red (overdue)
+                    else if (t.Status === 'ພວມດຳເນີນການ') color = '#f59e0b'; // amber
+                }
+
+                // Add 1 day to end date because FullCalendar end dates are exclusive
+                const endDateObj = new Date(t.DueDate);
+                endDateObj.setDate(endDateObj.getDate() + 1);
+
+                return {
+                    id: t.id,
+                    title: t.TaskName,
+                    start: t.StartDate,
+                    end: endDateObj.toISOString().split('T')[0], // format YYYY-MM-DD
+                    backgroundColor: color,
+                    borderColor: color,
+                    allDay: true,
+                    extendedProps: {
+                        status: t.Status,
+                        category: t.Category
+                    }
+                };
+            });
+
+            // Initialize or update calendar
+            if (calendar) {
+                calendar.removeAllEvents();
+                calendar.addEventSource(events);
+                calendar.render();
+            } else {
+                calendar = new FullCalendar.Calendar(calendarEl, {
+                    initialView: 'dayGridMonth',
+                    headerToolbar: {
+                        left: 'prev,next today',
+                        center: 'title',
+                        right: 'dayGridMonth,timeGridWeek,timeGridDay'
+                    },
+                    events: events,
+                    height: '100%',
+                    eventClick: function(info) {
+                        // Switch to tasks tab and edit the clicked event
+                        switchTab('tasks');
+                        editTask(info.event.id);
+                        showToast('ສະແດງລາຍລະອຽດວຽກເພື່ອແກ້ໄຂ', 'success');
+                    },
+                    buttonText: {
+                        today: 'ມື້ນີ້',
+                        month: 'ເດືອນ',
+                        week: 'ອາທິດ',
+                        day: 'ວັນ'
+                    }
+                });
+                calendar.render();
+            }
+            
+            // Re-render needed due to css transition hiding/showing
+            setTimeout(() => { calendar.render(); }, 100);
+        }
+
+        function setLoadingState(isLoading) {
+            const btn = document.getElementById('submitBtn');
+            const icon = document.getElementById('submitIcon');
+            const text = document.getElementById('submitText');
+            const spinner = document.getElementById('loadingSpinner');
+
+            if (isLoading) {
+                btn.disabled = true;
+                btn.classList.add('opacity-75', 'cursor-not-allowed');
+                icon.classList.add('hidden');
+                text.innerText = 'ກຳລັງປະມວນຜົນ...';
+                spinner.classList.remove('hidden');
+            } else {
+                btn.disabled = false;
+                btn.classList.remove('opacity-75', 'cursor-not-allowed');
+                icon.classList.remove('hidden');
+                text.innerText = document.getElementById('taskId').value ? 'ອັບເດດວຽກ' : 'ບັນທຶກວຽກ';
+                spinner.classList.add('hidden');
+            }
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            
+            let bgClass = type === 'error' ? 'bg-red-600' : type === 'warning' ? 'bg-yellow-500' : 'bg-green-600';
+            let iconClass = type === 'error' ? 'fa-exclamation-circle' : type === 'warning' ? 'fa-exclamation-triangle' : 'fa-check-circle';
+
+            toast.className = `${bgClass} text-white px-4 py-3 rounded-lg shadow-lg flex items-center space-x-3 toast-enter toast-enter-active max-w-sm`;
+            toast.innerHTML = `<i class="fas ${iconClass} text-xl"></i><span class="font-medium text-sm">${message}</span>`;
+            container.appendChild(toast);
+
+            setTimeout(() => toast.classList.remove('toast-enter', 'toast-enter-active'), 10);
+            setTimeout(() => {
+                toast.classList.add('toast-exit', 'toast-exit-active');
+                setTimeout(() => { if(container.contains(toast)) container.removeChild(toast); }, 300);
+            }, 3000);
+        }
+
+        function formatDate(dateString) {
+            const d = new Date(dateString);
+            return d.toLocaleDateString('en-GB'); // DD/MM/YYYY
+        }
+
+        function escapeHTML(str) {
+            if(!str) return '';
+            return str.replace(/[&<>'"]/g, tag => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+            }[tag]));
+        }
+    </script>
+</body>
+</html>
